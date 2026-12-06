@@ -1,0 +1,63 @@
+paths:
+  /personas-colaboradoras/{id}/contacto:
+    get:
+      tags: [Personas colaboradoras]
+      summary: Datos de contacto de una persona colaboradora
+      description: >
+        Devuelve los medios de contacto de la persona (email, WhatsApp, SMS), que no figuran en su perfil público.
+        Solo puede pedirlos un colectivo con sesión iniciada que haya aceptado una postulación de esa persona a
+        alguno de sus proyectos. Una postulación pendiente, rechazada o dada de baja no alcanza: si la persona se da
+        de baja (o el colectivo la desasocia), el colectivo pierde el acceso. Que la postulación sea anónima no
+        cambia nada: lo anónimo es lo que se muestra públicamente, no lo que ve el colectivo que la aceptó.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PersonaId"
+      responses:
+        "200":
+          description: Datos de contacto de la persona.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatosDeContacto"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SinAccesoAContacto"
+        "404":
+          description: No existe la persona (también si el id no tiene formato válido).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  schemas:
+    DatosDeContacto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 665f1c2e8f1b2c0012345678
+        nombreFantasia:
+          type: string
+          example: anag
+        nombre:
+          type: string
+          example: Ana
+        apellido:
+          type: string
+          example: Gómez
+        mediosDeContacto:
+          type: array
+          items:
+            $ref: "#/components/schemas/MedioDeContacto"
+  responses:
+    SinAccesoAContacto:
+      description: >
+        La sesión no es de un colectivo, o el colectivo no aceptó ninguna postulación de esta persona
+        (o la persona se dio de baja).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"

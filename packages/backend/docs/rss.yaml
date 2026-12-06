@@ -1,0 +1,25 @@
+paths:
+  /rss:
+    get:
+      tags: [Notificaciones]
+      summary: Feed RSS de novedades (colectivos y proyectos)
+      description: Devuelve un feed RSS 2.0 en formato XML con los colectivos y proyectos más recientes publicados en la plataforma Código a Voluntad.
+      responses:
+        "200":
+          description: Feed RSS en formato XML.
+          content:
+            application/rss+xml:
+              schema:
+                type: string
+  /rss/feed.xml:
+    get:
+      tags: [Notificaciones]
+      summary: Feed RSS alternativo (.xml)
+      description: Alias para el feed RSS en formato XML.
+      responses:
+        "200":
+          description: Feed RSS en formato XML.
+          content:
+            application/rss+xml:
+              schema:
+                type: string

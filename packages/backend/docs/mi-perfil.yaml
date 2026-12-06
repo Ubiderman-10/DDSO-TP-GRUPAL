@@ -1,0 +1,269 @@
+paths:
+  /personas-colaboradoras/me:
+    get:
+      tags: [Personas colaboradoras]
+      summary: Ver mi perfil
+      description: >
+        Perfil de la persona colaboradora con sesión iniciada. Es el único lugar donde se ven sus medios de
+        contacto: los ve solo ella.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Mi perfil, con los medios de contacto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradoraPrivada"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+    patch:
+      tags: [Personas colaboradoras]
+      summary: Editar mis datos
+      description: >
+        Los campos que no se envían conservan su valor actual. El resultado tiene que seguir permitiendo
+        identificar a la persona: nombre de fantasía, una cuenta, o nombre y apellido.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombreFantasia:
+                  type: string
+                nombre:
+                  type: string
+                apellido:
+                  type: string
+                pronombres:
+                  type: array
+                  items:
+                    type: string
+                presentacion:
+                  type: string
+                aceptaMensajeriaInterna:
+                  type: boolean
+            example:
+              presentacion: Desarrolladora backend con ganas de aportar a causas sociales.
+              aceptaMensajeriaInterna: true
+      responses:
+        "200":
+          description: Perfil actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradoraPrivada"
+        "400":
+          description: Campos no permitidos, tipos inválidos, o la persona quedaría sin forma de identificarse.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+
+  /personas-colaboradoras/me/medios-de-contacto:
+    put:
+      tags: [Personas colaboradoras]
+      summary: Reemplazar mis medios de contacto
+      description: >
+        Reemplaza la lista completa (se puede dejar vacía). Así, para borrar o corregir un medio no hace falta
+        poner el email o el teléfono en la URL.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mediosDeContacto]
+              properties:
+                mediosDeContacto:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/MedioDeContacto"
+            example:
+              mediosDeContacto:
+                - tipo: Email
+                  valor: ana.gomez@example.org
+                - tipo: WhatsApp
+                  valor: "+5491155550101"
+      responses:
+        "200":
+          description: Perfil con los medios actualizados.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradoraPrivada"
+        "400":
+          description: No es una lista, algún medio tiene un tipo o un valor inválido, o hay campos no permitidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+        "409":
+          description: Se repite un medio de contacto (sin distinguir mayúsculas).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /personas-colaboradoras/me/cuentas:
+    put:
+      tags: [Personas colaboradoras]
+      summary: Reemplazar mis cuentas de GitHub o GitLab
+      description: Reemplaza la lista completa. Solo se puede dejar vacía si la persona tiene otra forma de identificarse.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cuentas]
+              properties:
+                cuentas:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Cuenta"
+      responses:
+        "200":
+          description: Perfil con las cuentas actualizadas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradoraPrivada"
+        "400":
+          description: No es una lista, alguna cuenta es inválida, o la persona quedaría sin forma de identificarse.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+        "409":
+          description: Se repite una cuenta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /personas-colaboradoras/me/habilidades:
+    post:
+      tags: [Personas colaboradoras]
+      summary: Agregar una habilidad a mi perfil
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [habilidadCodigo]
+              properties:
+                habilidadCodigo:
+                  type: string
+                  description: Código de una habilidad del catálogo. Tiene que ser un texto.
+                  example: desarrollo_web_react
+      responses:
+        "201":
+          description: Habilidad agregada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradoraPrivada"
+        "400":
+          description: habilidadCodigo falta o no es un texto, o hay campos no permitidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+        "404":
+          description: No existe una habilidad con ese código.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: Ya tengo esa habilidad.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /personas-colaboradoras/me/habilidades/{codigo}:
+    delete:
+      tags: [Personas colaboradoras]
+      summary: Quitar una habilidad de mi perfil
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: codigo
+          in: path
+          required: true
+          description: Código de la habilidad.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Habilidad quitada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradoraPrivada"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+        "404":
+          description: No tengo esa habilidad.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  schemas:
+    PersonaColaboradoraPrivada:
+      description: Mi perfil. Igual a la representación pública, más los medios de contacto.
+      allOf:
+        - $ref: "#/components/schemas/PersonaColaboradora"
+        - type: object
+          properties:
+            mediosDeContacto:
+              type: array
+              items:
+                $ref: "#/components/schemas/MedioDeContacto"
+  responses:
+    SinSesion:
+      description: Falta el token de sesión, es inválido o venció.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"
+    SoloPersonaColaboradora:
+      description: La sesión no es de una persona colaboradora.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"

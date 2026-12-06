@@ -1,0 +1,286 @@
+paths:
+  /proyectos:
+    get:
+      tags: [Proyectos]
+      summary: Listar proyectos
+      description: Proyectos no eliminados, de los más recientes a los más antiguos (fecha de alta).
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/TamanioDePagina"
+        - $ref: "#/components/parameters/TextoDeBusqueda"
+      responses:
+        "200":
+          description: Página de proyectos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaDeProyectos"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+    post:
+      tags: [Proyectos]
+      summary: Crear un proyecto
+      description: Crea un proyecto publicado a nombre del colectivo que tiene la sesión iniciada. El colectivo no se envía en el cuerpo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo, descripcion]
+              properties:
+                titulo:
+                  type: string
+                descripcion:
+                  type: string
+                enlaceSistemaEnFuncionamiento:
+                  type: string
+                enlaceCodigoFuente:
+                  type: string
+                busquedaAbierta:
+                  type: boolean
+                  description: Opcional. Si el proyecto busca colaboraciones. Por defecto false. No se puede abrir la búsqueda de un proyecto cerrado.
+                busquedaAbiertaHasta:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: Opcional. Hasta cuándo está abierta la búsqueda (422 si la búsqueda no está abierta o si la fecha es anterior a hoy). Al modificar, null borra la fecha.
+                fechaCierreProgramada:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: Opcional. Cierre automático (req. adicional 10). Cuando se alcance esta fecha el proyecto se cierra solo, con las mismas consecuencias que un cierre manual. Tiene que ser posterior al momento actual (422); en un proyecto cerrado responde 409. Al modificar, null la borra.
+            example:
+              titulo: Reparación del salón comunitario
+              descripcion: Se necesita ayuda para reparar el techo
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "201":
+          description: Proyecto creado (estado `Publicado`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proyecto"
+        "400":
+          description: El cuerpo es inválido o incluye campos no permitidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "404":
+          description: No existe el colectivo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "422":
+          description: Falta el título o la descripción, o un enlace no es una URL http o https válida.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /proyectos/compatibles:
+    get:
+      tags: [Proyectos]
+      summary: Buscar proyectos para la persona con sesión iniciada
+      description: >
+        Devuelve los proyectos que hoy reciben postulaciones (publicados, con la búsqueda abierta y la fecha límite sin
+        vencer) y que tienen al menos un perfil del que la persona tiene alguna de las habilidades requeridas
+        (la misma regla que valida la postulación). Cada perfil informa la coincidencia: TOTAL si la persona tiene todas
+        las requeridas, PARCIAL si le faltan algunas (y cuáles). Los proyectos van de los más recientes a los más antiguos (o al revés, con orden=antiguos);
+        dentro de cada uno, primero los perfiles con coincidencia TOTAL y después los que tienen más habilidades
+        opcionales en común. El resultado no incluye datos de otras personas.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TextoDeBusqueda"
+        - name: habilidades
+          in: query
+          required: false
+          description: >
+            Códigos de habilidades separados por coma (máximo 20). Solo trae perfiles que piden al menos una de ellas
+            (como requerida u opcional). Para filtrar por una sola también sirve el parámetro habilidad.
+          schema:
+            type: string
+            example: testing_e2e_con_cypress,desarrollo_web_react
+        - name: habilidad
+          in: query
+          required: false
+          description: Código de una habilidad (equivale a habilidades con un solo valor).
+          schema:
+            type: string
+            example: testing_e2e_con_cypress
+        - name: orden
+          in: query
+          required: false
+          description: Orden de los proyectos por fecha de alta. Por defecto, los más recientes primero.
+          schema:
+            type: string
+            enum: [recientes, antiguos]
+        - name: unidadCompromiso
+          in: query
+          required: false
+          description: Clave o valor de la unidad de compromiso del perfil.
+          schema:
+            type: string
+            enum: [HORAS_TOTALES, HORAS_SEMANALES, HORAS_MENSUALES]
+        - name: modalidad
+          in: query
+          required: false
+          description: Clave o valor de una modalidad de colaboración que el perfil tiene que ofrecer.
+          schema:
+            type: string
+            enum: [GRATUITA, CON_INCENTIVO_ECONOMICO, CON_POSIBILIDAD_CONTRATACION]
+      responses:
+        "200":
+          description: Proyectos compatibles (vacío si ninguno encaja), cada uno con los perfiles a los que la persona puede aportar.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProyectoCompatible"
+        "400":
+          description: Un filtro no es texto, es demasiado largo o no es un valor permitido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+
+  /proyectos/{proyectoId}:
+    get:
+      tags: [Proyectos]
+      summary: Obtener un proyecto
+      description: Devuelve el proyecto con sus perfiles (cada uno con quién lo ocupa) e hitos. Es la información de la página del proyecto.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      responses:
+        "200":
+          description: Proyecto encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proyecto"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      tags: [Proyectos]
+      summary: Actualizar un proyecto
+      description: >
+        Modifica el título, la descripción y/o los enlaces al sistema en funcionamiento y al código fuente (público).
+        Se puede enviar solo lo que cambia: los campos que no se envían conservan su valor actual.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                titulo:
+                  type: string
+                descripcion:
+                  type: string
+                enlaceSistemaEnFuncionamiento:
+                  type: string
+                  nullable: true
+                  description: null borra el enlace.
+                  example: https://huertas.example.org
+                enlaceCodigoFuente:
+                  type: string
+                  nullable: true
+                  description: null borra el enlace.
+                  example: https://github.com/colectivo/huertas
+                busquedaAbierta:
+                  type: boolean
+                  description: Opcional. Si el proyecto busca colaboraciones. Por defecto false. No se puede abrir la búsqueda de un proyecto cerrado.
+                busquedaAbiertaHasta:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: Opcional. Hasta cuándo está abierta la búsqueda (422 si la búsqueda no está abierta o si la fecha es anterior a hoy). Al modificar, null borra la fecha.
+                fechaCierreProgramada:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: Opcional. Cierre automático (req. adicional 10). Cuando se alcance esta fecha el proyecto se cierra solo, con las mismas consecuencias que un cierre manual. Tiene que ser posterior al momento actual (422); en un proyecto cerrado responde 409. Al modificar, null la borra.
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "200":
+          description: Proyecto actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proyecto"
+        "400":
+          description: El cuerpo es inválido o incluye campos no permitidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "422":
+          description: Un dato no es válido (texto vacío, o un enlace que no es una URL http o https).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+    delete:
+      tags: [Proyectos]
+      summary: Eliminar un proyecto
+      description: Baja lógica. El proyecto y sus perfiles se marcan como eliminados, dejan de verse en cualquier consulta y se conservan en la base. Las postulaciones pendientes pasan a Rechazada y las aceptadas se conservan como historial. Eliminar un proyecto ya eliminado responde 404.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "204":
+          description: Proyecto dado de baja.
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /proyectos/{proyectoId}/cerrarProyecto:
+    patch:
+      tags: [Proyectos]
+      summary: Cerrar un proyecto
+      description: Cierre manual. Luego de esto ya no se reciben postulaciones al proyecto, y las que seguían pendientes pasan a Rechazada.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "200":
+          description: Proyecto cerrado (estado `Cerrado`, con su `fechaCierre`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proyecto"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          description: El proyecto ya está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  parameters:
+    ProyectoId:
+      name: proyectoId
+      in: path
+      required: true
+      description: Id del proyecto (id de Mongo).
+      schema:
+        type: string
+        example: 665f1c2e8f1b2c0012345678

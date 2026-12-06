@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- Base ---- */
+@layer base {
+  /* Evita la demora del doble toque y el zoom accidental en pantallas táctiles */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: theme("colors.blue.950");
+  }
+
+  /* Los títulos de página llevan una barra naranja: es la marca visual de la plataforma */
+  h1::after {
+    content: "";
+    display: block;
+    width: 3rem;
+    height: 0.25rem;
+    margin-top: 0.5rem;
+    border-radius: 9999px;
+    background-color: theme("colors.orange.500");
+  }
+}
+
+/* ---- Componentes reutilizables ---- */
+@layer components {
+  /* Tarjeta: el contenedor blanco con borde azul suave que usan todas las pantallas */
+  .tarjeta {
+    @apply rounded-xl border border-blue-100 bg-white shadow-sm;
+  }
+
+  /* Tarjeta que se puede abrir o elegir: se levanta un poco al pasar el mouse */
+  .tarjeta-elevable {
+    @apply transition duration-200 hover:border-blue-300 hover:shadow-md motion-safe:hover:-translate-y-0.5;
+  }
+}
+
+/* ---- Animaciones: solo para quienes no pidieron menos movimiento ---- */
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes crecer {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Las listas de tarjetas aparecen una tras otra */
+  .escalonado > * {
+    animation: entrada 0.45s ease-out backwards;
+  }
+  .escalonado > *:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .escalonado > *:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .escalonado > *:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .escalonado > *:nth-child(5) {
+    animation-delay: 240ms;
+  }
+  .escalonado > *:nth-child(6) {
+    animation-delay: 300ms;
+  }
+  .escalonado > *:nth-child(n + 7) {
+    animation-delay: 360ms;
+  }
+}

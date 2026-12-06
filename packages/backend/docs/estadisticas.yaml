@@ -1,0 +1,93 @@
+paths:
+  /estadisticas:
+    get:
+      tags: [Estadísticas]
+      summary: Estadísticas globales de la plataforma
+      description: >
+        Endpoint público (no requiere sesión) con métricas globales de la plataforma. Los conteos se calculan con el
+        Aggregation Framework de MongoDB. No incluye datos de personas: solo cantidades y los títulos de las
+        habilidades. No cuenta proyectos ni perfiles dados de baja. Un estado sin datos se informa en 0.
+      responses:
+        "200":
+          description: Estadísticas calculadas en el momento del pedido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Estadisticas"
+
+components:
+  schemas:
+    Estadisticas:
+      type: object
+      properties:
+        proyectos:
+          type: object
+          properties:
+            total:
+              type: integer
+              example: 4
+            publicados:
+              type: integer
+              example: 3
+            cerrados:
+              type: integer
+              example: 1
+            recibiendoPostulaciones:
+              type: integer
+              description: Publicados, con la búsqueda abierta y sin vencer (ni la fecha límite ni el cierre programado).
+              example: 3
+        colectivos:
+          type: integer
+          example: 3
+        personasColaboradoras:
+          type: integer
+          example: 12
+        perfiles:
+          type: integer
+          example: 7
+        postulaciones:
+          type: object
+          properties:
+            total:
+              type: integer
+              example: 7
+            porEstado:
+              type: object
+              properties:
+                Pendiente:
+                  type: integer
+                  example: 2
+                Aceptada:
+                  type: integer
+                  example: 4
+                Rechazada:
+                  type: integer
+                  example: 1
+                Baja:
+                  type: integer
+                  example: 0
+            colaboracionesActivas:
+              type: integer
+              description: Postulaciones aceptadas (son las que figuran como colaboraciones en los proyectos).
+              example: 4
+            anonimas:
+              type: integer
+              example: 1
+        habilidadesMasPedidas:
+          type: array
+          description: Hasta 5 habilidades, de las que más perfiles piden como requeridas a las que menos.
+          items:
+            type: object
+            properties:
+              codigo:
+                type: string
+                example: testing_e2e_con_cypress
+              titulo:
+                type: string
+                example: Testing E2E con Cypress
+              perfiles:
+                type: integer
+                example: 3
+        generadoEl:
+          type: string
+          format: date-time

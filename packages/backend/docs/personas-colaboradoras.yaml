@@ -1,0 +1,224 @@
+paths:
+  /personas-colaboradoras:
+    get:
+      tags: [Personas colaboradoras]
+      summary: Listar personas colaboradoras
+      responses:
+        "200":
+          description: Todas las personas colaboradoras.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PersonaColaboradora"
+    post:
+      tags: [Personas colaboradoras]
+      summary: Crear una persona colaboradora
+      description: >
+        Hay que indicar al menos una forma de identificarse: `nombreFantasia`, una cuenta,
+        o `nombre` y `apellido` juntos. Los medios de contacto quedan registrados de forma interna
+        y no se devuelven en la respuesta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombreFantasia:
+                  type: string
+                nombre:
+                  type: string
+                apellido:
+                  type: string
+                pronombres:
+                  type: array
+                  items:
+                    type: string
+                presentacion:
+                  type: string
+                cuentas:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Cuenta"
+                mediosDeContacto:
+                  type: array
+                  description: Cero o más medios de contacto, sin repetidos.
+                  items:
+                    $ref: "#/components/schemas/MedioDeContacto"
+                aceptaMensajeriaInterna:
+                  type: boolean
+                  default: false
+                  description: Si desea ser contactada por la mensajería interna de la plataforma.
+            example:
+              nombre: Ana
+              apellido: Gómez
+              pronombres: [ella]
+              presentacion: Desarrolladora web con ganas de aportar a causas sociales.
+              cuentas:
+                - nombreUsuario: ana-gomez
+                  tipo: GitHub
+              mediosDeContacto:
+                - tipo: Email
+                  valor: ana.gomez@example.com
+              aceptaMensajeriaInterna: true
+      responses:
+        "201":
+          description: Persona creada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradora"
+        "400":
+          description: No se indicó ninguna forma de identificarse, falta el apellido junto al nombre, o alguna cuenta o medio de contacto es inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+        "409":
+          description: Se repite un medio de contacto dentro de la lista.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+
+  /personas-colaboradoras/{id}:
+    get:
+      tags: [Personas colaboradoras]
+      summary: Obtener una persona colaboradora
+      parameters:
+        - $ref: "#/components/parameters/PersonaId"
+      responses:
+        "200":
+          description: Persona encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradora"
+        "404":
+          description: No existe la persona (también si el id no tiene formato válido).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+
+  /personas-colaboradoras/{id}/medios-de-contacto:
+    post:
+      tags: [Personas colaboradoras]
+      summary: Registrar un medio de contacto
+      description: Queda registrado de forma interna. No se muestra de forma pública ni se devuelve en la persona.
+      parameters:
+        - $ref: "#/components/parameters/PersonaId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MedioDeContacto"
+            example:
+              tipo: SMS
+              valor: "1144445555"
+      responses:
+        "201":
+          description: Medio registrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedioDeContacto"
+        "400":
+          description: Faltan `tipo` o `valor`, el tipo no es válido, o el valor no tiene el formato del tipo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+        "404":
+          description: No existe la persona.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+        "409":
+          description: La persona ya tiene registrado ese medio de contacto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+
+  /personas-colaboradoras/{id}/agregarHabilidad:
+    post:
+      tags: [Personas colaboradoras]
+      summary: Agregar una habilidad a la persona
+      parameters:
+        - $ref: "#/components/parameters/PersonaId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [habilidadCodigo]
+              properties:
+                habilidadCodigo:
+                  type: string
+                  description: Código de una habilidad existente.
+                  example: desarrollo_web_react
+      responses:
+        "201":
+          description: Habilidad agregada. Devuelve la persona actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonaColaboradora"
+        "400":
+          description: Falta `habilidadCodigo`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+        "404":
+          description: No existe la persona o la habilidad.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+        "409":
+          description: La persona ya tiene esa habilidad.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+
+  /personas-colaboradoras/me/notificaciones:
+    get:
+      tags: [Personas colaboradoras]
+      summary: Mis mensajes (persona con sesión iniciada)
+      description: >
+        Bandeja de mensajes internos que recibió la persona (invitaciones de colectivos), del más reciente al más antiguo.
+        Informa solo el tipo de los medios externos por los que se replicó cada mensaje, no los datos de contacto.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Mensajes recibidos.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notificacion"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+
+components:
+  parameters:
+    PersonaId:
+      name: id
+      in: path
+      required: true
+      description: Id de la persona colaboradora (id de Mongo).
+      schema:
+        type: string
+        example: 665f1c2e8f1b2c0012345678

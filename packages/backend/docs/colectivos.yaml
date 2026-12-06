@@ -1,0 +1,326 @@
+paths:
+  /colectivos/mi-colectivo:
+    get:
+      tags: [Colectivos]
+      summary: Obtener los datos del colectivo autenticado
+      description: Devuelve la información completa del colectivo asociado al usuario en sesión.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Datos del colectivo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Colectivo"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      tags: [Colectivos]
+      summary: Editar los datos del colectivo autenticado
+      description: Permite actualizar nombre, descripción, tipo y ubicación del colectivo.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre:
+                  type: string
+                descripcion:
+                  type: string
+                tipo:
+                  $ref: "#/components/schemas/TipoDeColectivo"
+                pais:
+                  type: string
+                provincia:
+                  type: string
+                ciudad:
+                  type: string
+      responses:
+        "200":
+          description: Colectivo actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Colectivo"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+
+  /colectivos:
+    get:
+      tags: [Colectivos]
+      summary: Listar colectivos
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/TamanioDePagina"
+      responses:
+        "200":
+          description: Página de colectivos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaDeColectivos"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+    post:
+      tags: [Colectivos]
+      summary: Crear un colectivo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, descripcion, tipo]
+              properties:
+                nombre:
+                  type: string
+                descripcion:
+                  type: string
+                tipo:
+                  $ref: "#/components/schemas/TipoDeColectivo"
+                pais:
+                  type: string
+                  minLength: 1
+                  description: Opcional. Si se envía, no puede estar vacío.
+                provincia:
+                  type: string
+                  minLength: 1
+                  description: Opcional. Si se envía, no puede estar vacía.
+                ciudad:
+                  type: string
+                  minLength: 1
+                  description: Opcional, texto libre. Si se envía, no puede estar vacía.
+            example:
+              nombre: Comedor Los Pinos
+              descripcion: Comedor comunitario del barrio
+              tipo: ONG
+              pais: Argentina
+              provincia: Buenos Aires
+              ciudad: La Matanza
+      responses:
+        "201":
+          description: Colectivo creado (incluye su `id`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Colectivo"
+        "400":
+          description: >-
+            Falta `nombre`, `descripcion` o `tipo`; el `tipo` no es uno de los permitidos
+            (Fundación, Asociación barrial, ONG o Asamblea); o `pais`, `provincia` o `ciudad`
+            se enviaron vacíos o con un valor que no es un texto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /colectivos/{id}:
+    get:
+      tags: [Colectivos]
+      summary: Obtener un colectivo
+      parameters:
+        - $ref: "#/components/parameters/ColectivoId"
+      responses:
+        "200":
+          description: Colectivo encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Colectivo"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /colectivos/me/notificaciones:
+    post:
+      tags: [Colectivos]
+      summary: Contactar a una o varias personas colaboradoras (contacto interno)
+      description: >
+        El colectivo con sesión iniciada escribe a una o varias personas por un perfil de uno de sus proyectos.
+        Cada mensaje queda en la bandeja interna de la persona y **se replica siempre** por sus medios de contacto
+        externos (Email, WhatsApp, SMS). En `mediosExternosUtilizados` figuran los canales por los que salió: es la
+        evidencia del envío.
+
+        Cada destinataria se resuelve por separado: si una no acepta mensajería interna o no existe, no se le escribe,
+        pero eso no frena a las demás. Responde 201 si salió al menos un mensaje y 422 si no salió ninguno, en los dos
+        casos con el resultado de cada destinataria.
+
+        **Envío externo simulado:** los canales externos están simulados. La plataforma arma y registra el envío,
+        pero todavía no se conecta con un proveedor real, así que el mensaje no llega al medio de contacto de la persona.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [personaColaboradoraIds, perfilId, contenido]
+              properties:
+                personaColaboradoraIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  description: Ids de las personas destinatarias (las repetidas se cuentan una vez).
+                  items:
+                    type: string
+                perfilId:
+                  type: string
+                  description: Id del perfil por el que se las contacta. Tiene que ser de un proyecto del colectivo.
+                contenido:
+                  type: string
+                  maxLength: 2000
+                  description: Texto del mensaje.
+            example:
+              personaColaboradoraIds: [665f1c2e8f1b2c0012345678, 665f1c2e8f1b2c0012345679]
+              perfilId: 665f1c2e8f1b2c0012340000
+              contenido: Hola! Nos encantó tu experiencia y te invitamos a sumarte al proyecto.
+      responses:
+        "201":
+          description: Salió al menos un mensaje.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResultadoDeContacto"
+        "400":
+          description: Faltan campos, sobran campos o algún valor tiene un formato inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "404":
+          description: No existe el perfil o su proyecto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "422":
+          description: No salió ningún mensaje (por ejemplo, la única destinataria no acepta mensajería interna).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorApp"
+                  - $ref: "#/components/schemas/ResultadoDeContacto"
+    get:
+      tags: [Colectivos]
+      summary: Mensajes enviados por el colectivo de la sesión
+      description: De la más reciente a la más antigua, con el nombre de la persona a la que se le escribió.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/TamanioDePagina"
+      responses:
+        "200":
+          description: Página de mensajes enviados.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaDeNotificaciones"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+
+  /colectivos/proyectos/{proyectoId}/perfiles/{perfilId}/colaboradores:
+    get:
+      tags: [Colectivos]
+      summary: Buscar colaboradoras para un perfil
+      description: >
+        Solo para el colectivo dueño del proyecto (sale de la sesión). Lista las personas colaboradoras que tienen al
+        menos una de las habilidades requeridas del perfil, con su coincidencia (TOTAL o PARCIAL) y las requeridas que
+        les faltan. Primero las de coincidencia TOTAL y, entre ellas, las que tienen más habilidades opcionales del perfil.
+        Incluye sus datos públicos y profesionales, sin los medios de contacto.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: proyectoId
+          in: path
+          required: true
+          description: Id del proyecto (id de Mongo).
+          schema:
+            type: string
+        - name: perfilId
+          in: path
+          required: true
+          description: Id del perfil (id de Mongo).
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/TamanioDePagina"
+      responses:
+        "200":
+          description: Personas compatibles (vacío si ninguna lo es).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ColaboradorCompatible"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "404":
+          description: No existe el proyecto o el perfil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  parameters:
+    ColectivoId:
+      name: id
+      in: path
+      required: true
+      description: Id del colectivo (numérico en memoria o id de Mongo).
+      schema:
+        type: string
+        example: "1"
+    Pagina:
+      name: page
+      in: query
+      description: Número de página (entero positivo).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    TamanioDePagina:
+      name: limit
+      in: query
+      description: Cantidad de elementos por página (entero positivo).
+      schema:
+        type: integer
+        minimum: 1
+        default: 10
+    TextoDeBusqueda:
+      name: texto
+      in: query
+      required: false
+      description: Texto a buscar en el título o la descripción del proyecto, sin distinguir mayúsculas (hasta 100 caracteres).
+      schema:
+        type: string
+        maxLength: 100
+        example: comedores

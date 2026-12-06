@@ -1,0 +1,54 @@
+paths:
+  /habilidades:
+    get:
+      tags: [Habilidades]
+      summary: Listar habilidades
+      responses:
+        "200":
+          description: Todas las habilidades del catálogo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Habilidad"
+    post:
+      tags: [Habilidades]
+      summary: Crear una habilidad
+      description: >-
+        Las habilidades las precarga el equipo administrativo. El `codigo` no se envía: lo calcula el servidor
+        a partir del título, normalizado en snake_case (sin tildes, en minúsculas y con `_` en lugar de espacios
+        y símbolos; por ejemplo, "Desarrollo Web React" da `desarrollo_web_react`). Es único.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo]
+              properties:
+                titulo:
+                  type: string
+                  example: Desarrollo Web React
+                descripcion:
+                  type: string
+                  example: Construcción de interfaces web con React
+      responses:
+        "201":
+          description: Habilidad creada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Habilidad"
+        "400":
+          description: Falta `titulo` o no tiene ninguna letra ni número.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"
+        "409":
+          description: Ya existe una habilidad con el mismo código (el mismo título normalizado).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorSimple"

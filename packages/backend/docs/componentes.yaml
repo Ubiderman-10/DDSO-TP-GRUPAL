@@ -1,0 +1,498 @@
+components:
+  schemas:
+    # --- Errores ---
+    ErrorApp:
+      type: object
+      description: Formato de error que devuelve el manejador global de errores.
+      properties:
+        status:
+          type: string
+          enum: [fail, error]
+          description: "`fail` para errores del cliente (4xx) y `error` para errores del servidor (5xx)."
+        message:
+          type: string
+          example: El proyecto con ID 999 no existe
+        timestamp:
+          type: string
+          format: date-time
+    ErrorSimple:
+      type: object
+      description: Formato de error de los endpoints de personas colaboradoras y habilidades.
+      properties:
+        error:
+          type: string
+          example: Persona colaboradora no encontrada
+
+    # --- Valores permitidos ---
+    TipoDeColectivo:
+      type: string
+      enum: [Fundación, Asociación barrial, ONG, Asamblea]
+    TipoCuenta:
+      type: string
+      enum: [GitHub, GitLab]
+    TipoMedioContacto:
+      type: string
+      enum: [Email, WhatsApp, SMS]
+    EstadoProyecto:
+      type: string
+      enum: [Publicado, Cerrado]
+    UnidadCompromiso:
+      type: string
+      enum: [Horas totales, Horas semanales, Horas mensuales]
+    ModalidadColaboracion:
+      type: string
+      enum: [Gratuita, Con incentivo económico, Con posibilidad de contratación]
+
+    # --- Habilidades ---
+    Habilidad:
+      type: object
+      properties:
+        titulo:
+          type: string
+          example: Desarrollo Web React
+        codigo:
+          type: string
+          description: Identificador único de la habilidad.
+          example: desarrollo_web_react
+        descripcion:
+          type: string
+          example: Construcción de interfaces web con React
+
+    # --- Personas colaboradoras ---
+    Cuenta:
+      type: object
+      required: [nombreUsuario, tipo]
+      properties:
+        nombreUsuario:
+          type: string
+          example: ana-gomez
+        tipo:
+          $ref: "#/components/schemas/TipoCuenta"
+    MedioDeContacto:
+      type: object
+      required: [tipo, valor]
+      properties:
+        tipo:
+          $ref: "#/components/schemas/TipoMedioContacto"
+        valor:
+          type: string
+          description: Un email válido, o un número de teléfono de entre 8 y 15 dígitos (con `+`, espacios o guiones opcionales).
+          example: ana.gomez@example.com
+    PersonaColaboradora:
+      type: object
+      description: Representación pública de la persona. No incluye sus medios de contacto ni sus colaboraciones.
+      properties:
+        id:
+          type: string
+          description: Id de Mongo (24 caracteres hexadecimales).
+          example: 665f1c2e8f1b2c0012345678
+        nombreFantasia:
+          type: string
+        nombre:
+          type: string
+        apellido:
+          type: string
+        pronombres:
+          type: array
+          items:
+            type: string
+        presentacion:
+          type: string
+        aceptaMensajeriaInterna:
+          type: boolean
+        cuentas:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cuenta"
+        habilidades:
+          type: array
+          items:
+            $ref: "#/components/schemas/Habilidad"
+
+    # --- Colectivos ---
+    Colectivo:
+      type: object
+      properties:
+        id:
+          description: Id numérico mientras el colectivo esté en memoria, o id de Mongo si se guardó en la base.
+          example: 1
+        nombre:
+          type: string
+        descripcion:
+          type: string
+        tipo:
+          type: object
+          properties:
+            nombre:
+              $ref: "#/components/schemas/TipoDeColectivo"
+        pais:
+          type: object
+          nullable: true
+          properties:
+            nombre:
+              type: string
+        provincia:
+          type: object
+          nullable: true
+          properties:
+            nombre:
+              type: string
+        ciudad:
+          type: string
+          nullable: true
+        proyectos:
+          type: array
+          items:
+            type: object
+    Pagina:
+      type: object
+      description: Datos de paginación comunes a los listados.
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalPages:
+          type: integer
+    PaginaDeColectivos:
+      allOf:
+        - $ref: "#/components/schemas/Pagina"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Colectivo"
+    PaginaDeNotificaciones:
+      allOf:
+        - $ref: "#/components/schemas/Pagina"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Notificacion"
+    ColaboradorCompatible:
+      type: object
+      description: Persona colaboradora compatible con un perfil. No incluye medios de contacto.
+      properties:
+        id:
+          type: string
+        nombreFantasia:
+          type: string
+        nombre:
+          type: string
+        apellido:
+          type: string
+        pronombres:
+          type: array
+          items:
+            type: string
+        presentacion:
+          type: string
+        aceptaMensajeriaInterna:
+          type: boolean
+          description: Si es false, el colectivo no la puede contactar por mensajería interna.
+        coincidencia:
+          $ref: "#/components/schemas/Coincidencia"
+        habilidadesFaltantes:
+          type: array
+          description: Habilidades requeridas del perfil que la persona no tiene (vacío si la coincidencia es TOTAL).
+          items:
+            $ref: "#/components/schemas/HabilidadFaltante"
+        habilidades:
+          type: array
+          items:
+            $ref: "#/components/schemas/Habilidad"
+
+    # --- Notificaciones ---
+    Notificacion:
+      type: object
+      description: Los datos de contacto son internos, por eso solo se informa el tipo de los medios externos utilizados.
+      properties:
+        id:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        contenido:
+          type: string
+        colectivoId:
+          description: Id del colectivo (numérico en memoria o id de Mongo).
+        colectivoNombre:
+          type: string
+          nullable: true
+        personaColaboradoraId:
+          type: string
+          nullable: true
+        personaColaboradoraNombre:
+          type: string
+          nullable: true
+          description: A quién se le escribió. Solo en los mensajes enviados por el colectivo.
+        perfilId:
+          type: string
+          nullable: true
+        perfilNombre:
+          type: string
+          nullable: true
+        proyectoId:
+          type: string
+          nullable: true
+          description: Proyecto del perfil por el que se escribió. Null en mensajes guardados antes de registrarlo.
+        proyectoTitulo:
+          type: string
+          nullable: true
+        mediosExternosUtilizados:
+          type: array
+          description: Canales externos por los que se replicó el mensaje (evidencia del envío).
+          items:
+            type: object
+            properties:
+              tipo:
+                $ref: "#/components/schemas/TipoMedioContacto"
+
+    ResultadoDeContacto:
+      type: object
+      properties:
+        enviados:
+          type: integer
+          description: Cantidad de mensajes que salieron.
+        resultados:
+          type: array
+          description: Uno por destinataria, en el orden pedido.
+          items:
+            type: object
+            properties:
+              personaColaboradoraId:
+                type: string
+              enviado:
+                type: boolean
+              motivo:
+                type: string
+                description: Por qué no se le escribió (solo si enviado es false).
+              notificacion:
+                $ref: "#/components/schemas/Notificacion"
+
+    # --- Proyectos ---
+    Perfil:
+      type: object
+      description: Perfil de un proyecto. No repite los datos del proyecto, que ya están en la URL o en el objeto que lo contiene.
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+          example: Tester
+        descripcion:
+          type: string
+        unidadCompromiso:
+          $ref: "#/components/schemas/UnidadCompromiso"
+        cantidadHoras:
+          type: integer
+        modalidadesColaboracion:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModalidadColaboracion"
+        limiteColaboraciones:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Cantidad de colaboraciones que se necesitan para el perfil. null significa sin límite.
+        habilidadesRequeridas:
+          type: array
+          items:
+            $ref: "#/components/schemas/Habilidad"
+        habilidadesOpcionales:
+          type: array
+          items:
+            $ref: "#/components/schemas/Habilidad"
+        ocupantes:
+          type: array
+          description: Quién ocupa el perfil (colaboraciones aceptadas). Solo viene en GET /proyectos/{proyectoId}.
+          items:
+            $ref: "#/components/schemas/Ocupante"
+    Ocupante:
+      type: object
+      description: Una colaboración aceptada en un perfil. Si es anónima figura pero no dice quién la hace.
+      properties:
+        anonima:
+          type: boolean
+        personaColaboradoraId:
+          type: string
+          description: No viene si la colaboración es anónima.
+        nombre:
+          type: string
+          description: Nombre de fantasía, o nombre y apellido. No viene si la colaboración es anónima.
+    Hito:
+      type: object
+      description: Logro o avance de un proyecto. No repite los datos del proyecto, que ya están en la URL o en el objeto que lo contiene.
+      properties:
+        id:
+          type: string
+        descripcion:
+          type: string
+          example: Primer prototipo funcionando
+        porcentajeConcrecion:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Porcentaje de avance del proyecto al momento del hito.
+        fecha:
+          type: string
+          format: date-time
+    Proyecto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Id de Mongo.
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        colectivoId:
+          description: Id del colectivo (numérico en memoria o id de Mongo).
+        colectivoNombre:
+          type: string
+        estado:
+          $ref: "#/components/schemas/EstadoProyecto"
+        fechaAlta:
+          type: string
+          format: date-time
+        fechaCierre:
+          type: string
+          format: date-time
+          nullable: true
+        porcentajeFinalizado:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: El mayor porcentaje de avance entre los hitos del proyecto. 0 si todavía no tiene hitos.
+        busquedaAbierta:
+          type: boolean
+          description: Si el proyecto busca colaboraciones. Un proyecto nuevo arranca con la búsqueda cerrada.
+        busquedaAbiertaHasta:
+          type: string
+          format: date-time
+          nullable: true
+          description: Hasta cuándo está abierta la búsqueda. null significa sin fecha límite. Solo puede tener valor si la búsqueda está abierta.
+        fechaCierreProgramada:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fecha en la que el proyecto se cierra automáticamente. null significa que no hay cierre programado. Al cerrarse, a mano o solo, vuelve a null.
+        aceptaPostulaciones:
+          type: boolean
+          description: Calculado al consultar. Es true solo si el proyecto no está cerrado, la búsqueda está abierta y la fecha límite no pasó.
+        enlaceSistemaEnFuncionamiento:
+          type: string
+          nullable: true
+        enlaceCodigoFuente:
+          type: string
+          nullable: true
+        perfiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Perfil"
+        hitos:
+          type: array
+          items:
+            $ref: "#/components/schemas/Hito"
+    PaginaDeProyectos:
+      allOf:
+        - $ref: "#/components/schemas/Pagina"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Proyecto"
+    ProyectoCompatible:
+      type: object
+      description: Resumen de un proyecto para las búsquedas. No incluye datos de otras personas.
+      properties:
+        id:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        colectivoId:
+          description: Id del colectivo (numérico en memoria o id de Mongo).
+        colectivoNombre:
+          type: string
+        fechaAlta:
+          type: string
+          format: date-time
+        busquedaAbiertaHasta:
+          type: string
+          format: date-time
+          nullable: true
+          description: Hasta cuándo recibe postulaciones. null significa sin fecha límite.
+        enlaceSistemaEnFuncionamiento:
+          type: string
+          nullable: true
+        enlaceCodigoFuente:
+          type: string
+          nullable: true
+        perfilesCompatibles:
+          type: array
+          description: Perfiles del proyecto de los que la persona tiene alguna habilidad requerida.
+          items:
+            $ref: "#/components/schemas/PerfilCompatible"
+
+    Coincidencia:
+      type: string
+      enum: [TOTAL, PARCIAL]
+      description: TOTAL si la persona tiene todas las habilidades requeridas del perfil; PARCIAL si tiene algunas.
+
+    HabilidadFaltante:
+      type: object
+      properties:
+        codigo:
+          type: string
+        titulo:
+          type: string
+
+    PerfilCompatible:
+      description: Un perfil encontrado en la búsqueda, con lo que la búsqueda calcula para la persona.
+      allOf:
+        - $ref: "#/components/schemas/Perfil"
+        - type: object
+          properties:
+            coincidencia:
+              $ref: "#/components/schemas/Coincidencia"
+            habilidadesFaltantes:
+              type: array
+              description: Habilidades requeridas que la persona no tiene (vacío si la coincidencia es TOTAL).
+              items:
+                $ref: "#/components/schemas/HabilidadFaltante"
+            cantidadAceptadas:
+              type: integer
+              description: Colaboraciones ya aceptadas en el perfil.
+            cuposDisponibles:
+              type: integer
+              nullable: true
+              description: Lugares que quedan. null si el perfil no tiene límite.
+
+  responses:
+    PeticionInvalida:
+      description: La petición es inválida (campos faltantes, valores no permitidos o formato incorrecto).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"
+    Prohibido:
+      description: Quien opera no es el colectivo dueño del proyecto, o no hay un colectivo con sesión iniciada.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"
+    NoEncontrado:
+      description: El recurso solicitado no existe.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"

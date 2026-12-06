@@ -1,0 +1,347 @@
+paths:
+  /proyectos/{proyectoId}/perfiles/{perfilId}/postulaciones:
+    get:
+      tags: [Postulaciones]
+      summary: Listar postulaciones recibidas para un perfil
+      description: >
+        El colectivo dueño del proyecto consulta todas las postulaciones recibidas para un perfil específico.
+        Devuelve el estado de cada postulación y los datos públicos de la persona colaboradora.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/PerfilId"
+      responses:
+        "200":
+          description: Lista de postulaciones para el perfil.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Postulacion"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          description: La sesión no es del colectivo dueño del proyecto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "404":
+          description: No existe el proyecto o el perfil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+    post:
+      tags: [Postulaciones]
+      summary: Postularme a un perfil
+      description: >
+        La persona colaboradora con sesión iniciada se postula al perfil. Solo se puede si el proyecto tiene la
+        búsqueda abierta (y la fecha límite no pasó) y si la persona encaja con el perfil. La postulación queda
+        pendiente hasta que el colectivo la acepte o la rechace; recién al aceptarla el colectivo puede ver los
+        datos de contacto. Si es anónima, la colaboración figura en el proyecto sin decir quién la hace.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/PerfilId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                esAnonima:
+                  type: boolean
+                  default: false
+      responses:
+        "201":
+          description: Postulación registrada (estado Pendiente).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Postulacion"
+        "400":
+          description: Campos no permitidos en el cuerpo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+        "404":
+          description: No existe el proyecto o el perfil no es de ese proyecto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: >
+            El proyecto está cerrado o no tiene la búsqueda abierta, ya tengo una postulación pendiente o aceptada
+            para ese perfil, o me di de baja de ese proyecto (la baja es permanente).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "422":
+          description: No encajo con el perfil (no tengo las habilidades requeridas), o esAnonima no es booleano.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /postulaciones/mias:
+    get:
+      tags: [Postulaciones]
+      summary: Mis postulaciones
+      description: Todas las postulaciones de la persona con sesión iniciada, de la más reciente a la más antigua, en cualquier estado.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Mis postulaciones.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MiPostulacion"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          $ref: "#/components/responses/SoloPersonaColaboradora"
+
+  /postulaciones/{postulacionId}/baja:
+    patch:
+      tags: [Postulaciones]
+      summary: Darme de baja (desanotarme)
+      description: >
+        La persona se da de baja de una postulación pendiente o aceptada. **Es permanente**: después no puede
+        volver a postularse a ese proyecto. Si estaba aceptada, libera el lugar en el perfil.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostulacionId"
+      responses:
+        "200":
+          description: Postulación dada de baja (estado Baja, origen Persona colaboradora).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Postulacion"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          description: La sesión no es de una persona colaboradora, o la postulación es de otra persona.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "404":
+          description: No existe la postulación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: La postulación ya fue rechazada o ya estaba de baja.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /postulaciones/{postulacionId}/aceptar:
+    patch:
+      tags: [Postulaciones]
+      summary: Aceptar una postulación
+      description: >
+        El colectivo dueño del proyecto acepta una postulación pendiente. Si el perfil tenía un límite de cupos,
+        se valida que no se supere. Al aceptarse, los datos de contacto de la persona quedan a disposición del colectivo.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostulacionId"
+      responses:
+        "200":
+          description: Postulación aceptada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Postulacion"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          description: La sesión no es del colectivo dueño del proyecto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "404":
+          description: No existe la postulación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: La postulación ya no está pendiente o se alcanzó el límite de colaboraciones para el perfil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /postulaciones/{postulacionId}/rechazar:
+    patch:
+      tags: [Postulaciones]
+      summary: Rechazar una postulación
+      description: >
+        El colectivo dueño del proyecto rechaza una postulación pendiente.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostulacionId"
+      responses:
+        "200":
+          description: Postulación rechazada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Postulacion"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          description: La sesión no es del colectivo dueño del proyecto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "404":
+          description: No existe la postulación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: La postulación ya no está pendiente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /postulaciones/{postulacionId}/desasociar:
+    patch:
+      tags: [Postulaciones]
+      summary: Desasociar a una persona del proyecto
+      description: >
+        El colectivo dueño del proyecto desasocia a una persona aceptada. **Es permanente**: la persona no puede
+        volver a postularse a ese proyecto. Una postulación pendiente no se desasocia: se rechaza.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostulacionId"
+      responses:
+        "200":
+          description: Postulación dada de baja (estado Baja, origen Colectivo).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Postulacion"
+        "401":
+          $ref: "#/components/responses/SinSesion"
+        "403":
+          description: La sesión no es de un colectivo, o el proyecto es de otro colectivo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "404":
+          description: No existe la postulación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: La postulación está pendiente (hay que rechazarla), ya fue rechazada o ya estaba de baja.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  parameters:
+    PostulacionId:
+      name: postulacionId
+      in: path
+      required: true
+      description: Id de la postulación (id de Mongo).
+      schema:
+        type: string
+  schemas:
+    EstadoPostulacion:
+      type: string
+      enum: [Pendiente, Aceptada, Rechazada, Baja]
+    OrigenBaja:
+      type: string
+      enum: [Colectivo, Persona colaboradora]
+    Postulacion:
+      type: object
+      properties:
+        id:
+          type: string
+        perfilId:
+          type: string
+        proyectoId:
+          type: string
+        personaColaboradoraId:
+          type: string
+        esAnonima:
+          type: boolean
+        estado:
+          $ref: "#/components/schemas/EstadoPostulacion"
+        fechaPostulacion:
+          type: string
+          format: date-time
+        fechaRevision:
+          type: string
+          format: date-time
+          nullable: true
+        fechaBaja:
+          type: string
+          format: date-time
+          nullable: true
+        origenBaja:
+          allOf:
+            - $ref: "#/components/schemas/OrigenBaja"
+          nullable: true
+    MiPostulacion:
+      description: Una postulación con lo necesario para reconocerla en la pantalla de mis postulaciones.
+      allOf:
+        - $ref: "#/components/schemas/Postulacion"
+        - type: object
+          properties:
+            perfilNombre:
+              type: string
+              nullable: true
+            proyectoTitulo:
+              type: string
+              nullable: true
+            colectivoNombre:
+              type: string
+              nullable: true
+  responses:
+    SinSesion:
+      description: Falta el token de sesión, es inválido o venció.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"
+    SoloPersonaColaboradora:
+      description: La sesión no es de una persona colaboradora.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorApp"

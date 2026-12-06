@@ -1,0 +1,209 @@
+paths:
+  /proyectos/{proyectoId}/perfiles:
+    get:
+      tags: [Perfiles]
+      summary: Listar los perfiles de un proyecto
+      description: Cada perfil indica el rol que necesita el proyecto, las habilidades requeridas y opcionales, el compromiso esperado y la modalidad de colaboración.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      responses:
+        "200":
+          description: Perfiles del proyecto.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Perfil"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      tags: [Perfiles]
+      summary: Crear un perfil en un proyecto
+      description: Las habilidades se indican por su código y deben existir. Hace falta al menos una habilidad requerida y una modalidad de colaboración. No se pueden agregar perfiles a un proyecto cerrado.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PerfilEntrada"
+            example:
+              nombre: Tester
+              descripcion: Testing E2E de la plataforma
+              unidadCompromiso: Horas mensuales
+              cantidadHoras: 5
+              modalidadesColaboracion: [Gratuita]
+              habilidadesRequeridas: [testing_e2e_con_cypress]
+              habilidadesOpcionales: [uso_de_soap_ui]
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "201":
+          description: Perfil creado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Perfil"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "404":
+          description: No existe el proyecto o alguna de las habilidades indicadas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: El proyecto está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "422":
+          description: Algún dato no es válido (nombre o descripción vacíos, unidad de compromiso o modalidad fuera de lo permitido, horas que no son un entero positivo, sin habilidades requeridas, o habilidades que no vienen como lista de códigos).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /proyectos/{proyectoId}/perfiles/{perfilId}:
+    get:
+      tags: [Perfiles]
+      summary: Obtener un perfil
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/PerfilId"
+      responses:
+        "200":
+          description: Perfil encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Perfil"
+        "404":
+          description: No existe el proyecto, o el perfil no pertenece a ese proyecto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+    patch:
+      tags: [Perfiles]
+      summary: Modificar un perfil
+      description: Los campos que no se envían conservan su valor actual. No se puede modificar un perfil de un proyecto cerrado. El límite de colaboraciones no puede quedar por debajo de las colaboraciones que el perfil ya aceptó.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/PerfilId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PerfilEntrada"
+            example:
+              nombre: Tester
+              descripcion: Pruebas de punta a punta
+              unidadCompromiso: Horas mensuales
+              cantidadHoras: 10
+              modalidadesColaboracion: [Gratuita]
+              habilidadesRequeridas: [testing_e2e_con_cypress]
+              habilidadesOpcionales: []
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "200":
+          description: Perfil actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Perfil"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "404":
+          description: No existe el proyecto, el perfil o alguna de las habilidades indicadas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: El proyecto está cerrado, o el límite quedaría por debajo de las colaboraciones ya aceptadas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "422":
+          description: Algún dato no es válido (mismas reglas que al crear).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+    delete:
+      tags: [Perfiles]
+      summary: Eliminar un perfil
+      description: Baja lógica. El perfil se marca como eliminado y deja de verse en cualquier consulta. Sus postulaciones pendientes pasan a Rechazada; las aceptadas se conservan. No se puede eliminar un perfil de un proyecto cerrado.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/PerfilId"
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "204":
+          description: Perfil dado de baja.
+        "404":
+          description: No existe el proyecto, o el perfil no pertenece a ese proyecto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: El proyecto está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  parameters:
+    PerfilId:
+      name: perfilId
+      in: path
+      required: true
+      description: Id del perfil (id de Mongo).
+      schema:
+        type: string
+  schemas:
+    PerfilEntrada:
+      type: object
+      description: Datos de un perfil. Al modificar, solo hace falta enviar los campos que cambian.
+      properties:
+        nombre:
+          type: string
+          example: Tester
+        descripcion:
+          type: string
+        unidadCompromiso:
+          $ref: "#/components/schemas/UnidadCompromiso"
+        cantidadHoras:
+          type: integer
+          minimum: 1
+        limiteColaboraciones:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Opcional. Cantidad de colaboraciones que se necesitan para el perfil. Al modificar, null borra el límite.
+        modalidadesColaboracion:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ModalidadColaboracion"
+        habilidadesRequeridas:
+          type: array
+          description: Códigos de habilidades existentes. Al crear hace falta al menos una.
+          items:
+            type: string
+          example: [testing_e2e_con_cypress]
+        habilidadesOpcionales:
+          type: array
+          description: Códigos de habilidades existentes (cero o más).
+          items:
+            type: string

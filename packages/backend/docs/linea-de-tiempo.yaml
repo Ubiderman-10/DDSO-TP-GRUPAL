@@ -1,0 +1,62 @@
+paths:
+  /colectivos/{colectivoId}/linea-de-tiempo:
+    get:
+      tags: [Colectivos]
+      summary: Línea de tiempo pública de un colectivo
+      description: >-
+        Historial público del colectivo, del evento más reciente al más antiguo: los proyectos que creó,
+        los logros (hitos) que cargó y sus colaboraciones: cuándo se aceptó cada una y, si terminó, cuándo se cerró. No necesita sesión.
+        De una colaboración nunca se informa quién es la persona colaboradora, sea anónima o no.
+      parameters:
+        - name: colectivoId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Id del colectivo.
+      responses:
+        "200":
+          description: Línea de tiempo del colectivo.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  colectivoId:
+                    type: string
+                  colectivoNombre:
+                    type: string
+                    example: Red Solidaria Sur
+                  eventos:
+                    type: array
+                    items:
+                      type: object
+                      required: [tipo, fecha, proyectoId, proyectoTitulo]
+                      properties:
+                        tipo:
+                          type: string
+                          enum: [PROYECTO_CREADO, LOGRO, COLABORACION_ACEPTADA, COLABORACION_CERRADA]
+                        fecha:
+                          type: string
+                          format: date-time
+                        proyectoId:
+                          type: string
+                        proyectoTitulo:
+                          type: string
+                          example: Mapa de comedores comunitarios
+                        descripcion:
+                          type: string
+                          description: Solo en `LOGRO`.
+                        porcentajeConcrecion:
+                          type: integer
+                          description: Solo en `LOGRO`.
+                        perfilNombre:
+                          type: string
+                          description: Solo en `COLABORACION_ACEPTADA` y `COLABORACION_CERRADA`.
+                          example: Tester
+                        origenBaja:
+                          type: string
+                          enum: [Colectivo, Persona colaboradora]
+                          description: Solo en `COLABORACION_CERRADA`. Quién cerró la colaboración.
+        "404":
+          $ref: "#/components/responses/NoEncontrado"

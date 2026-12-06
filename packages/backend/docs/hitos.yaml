@@ -1,0 +1,175 @@
+paths:
+  /proyectos/{proyectoId}/hitos:
+    get:
+      tags: [Hitos]
+      summary: Listar los hitos (logros) de un proyecto
+      description: Sirven para dar trazabilidad al avance del proyecto. Se devuelven ordenados por fecha.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      responses:
+        "200":
+          description: Hitos del proyecto.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Hito"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    post:
+      tags: [Hitos]
+      summary: Cargar un hito en un proyecto
+      description: No se pueden cargar hitos en un proyecto cerrado. Si no se indica la fecha se usa la actual.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HitoEntrada"
+            example:
+              descripcion: Primer prototipo funcionando
+              porcentajeConcrecion: 30
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "201":
+          description: Hito creado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hito"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          description: El proyecto está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "422":
+          description: La descripción está vacía, el porcentaje no es un entero entre 0 y 100, o la fecha no es válida.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /proyectos/{proyectoId}/hitos/{hitoId}:
+    get:
+      tags: [Hitos]
+      summary: Obtener un hito
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/HitoId"
+      responses:
+        "200":
+          description: Hito encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hito"
+        "404":
+          description: No existe el proyecto o el hito.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+    patch:
+      tags: [Hitos]
+      summary: Modificar un hito
+      description: Los campos que no se envían conservan su valor actual. No se puede modificar un hito de un proyecto cerrado.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/HitoId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HitoEntrada"
+            example:
+              descripcion: Primera versión desplegada
+              porcentajeConcrecion: 45
+              fecha: "2026-10-15T12:00:00.000Z"
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "200":
+          description: Hito actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hito"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "404":
+          description: No existe el proyecto o el hito.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: El proyecto está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "422":
+          description: La descripción está vacía, el porcentaje no es un entero entre 0 y 100, o la fecha no es válida.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+    delete:
+      tags: [Hitos]
+      summary: Eliminar un hito
+      description: Baja lógica. El hito se marca como eliminado y deja de verse en el proyecto y en su lista de hitos. No se puede eliminar un hito de un proyecto cerrado.
+      parameters:
+        - $ref: "#/components/parameters/ProyectoId"
+        - $ref: "#/components/parameters/HitoId"
+      responses:
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "204":
+          description: Hito eliminado.
+        "404":
+          description: No existe el proyecto o el hito.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: El proyecto está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  parameters:
+    HitoId:
+      name: hitoId
+      in: path
+      required: true
+      description: Id del hito (id de Mongo).
+      schema:
+        type: string
+  schemas:
+    HitoEntrada:
+      type: object
+      description: Datos de un hito. Al modificar, solo hace falta enviar los campos que cambian.
+      properties:
+        descripcion:
+          type: string
+        porcentajeConcrecion:
+          type: integer
+          minimum: 0
+          maximum: 100
+        fecha:
+          type: string
+          format: date-time
+          description: Si no se indica al crear, se usa la fecha actual.

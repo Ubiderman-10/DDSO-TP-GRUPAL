@@ -1,0 +1,36 @@
+paths:
+  /hello:
+    get:
+      tags: [Salud]
+      summary: Saludo de prueba
+      responses:
+        "200":
+          description: El servidor responde.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: hello world
+  /health:
+    get:
+      tags: [Salud]
+      summary: Health check
+      description: Indica que el proceso está levantado y hace cuánto tiempo.
+      responses:
+        "200":
+          description: El servicio está funcionando.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  uptime:
+                    type: number
+                    description: Segundos que lleva levantado el proceso.
+                    example: 123.45

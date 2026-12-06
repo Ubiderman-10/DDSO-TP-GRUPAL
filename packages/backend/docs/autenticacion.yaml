@@ -1,0 +1,237 @@
+paths:
+  /auth/registro/persona-colaboradora:
+    post:
+      tags: [Autenticación]
+      summary: Registrarse como persona colaboradora
+      description: >
+        Crea la persona colaboradora (con las mismas reglas que el alta: nombre de fantasía, una cuenta, o
+        nombre y apellido) y su usuario, y devuelve la sesión ya iniciada. Los medios de contacto quedan
+        registrados de forma interna y no se devuelven.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Credenciales"
+                - type: object
+                  properties:
+                    nombreFantasia:
+                      type: string
+                    nombre:
+                      type: string
+                    apellido:
+                      type: string
+                    pronombres:
+                      type: array
+                      items:
+                        type: string
+                    presentacion:
+                      type: string
+                    cuentas:
+                      type: array
+                      items:
+                        $ref: "#/components/schemas/Cuenta"
+                    mediosDeContacto:
+                      type: array
+                      items:
+                        $ref: "#/components/schemas/MedioDeContacto"
+                    aceptaMensajeriaInterna:
+                      type: boolean
+                      default: false
+            example:
+              email: ana.gomez@example.org
+              password: una-clave-segura
+              nombre: Ana
+              apellido: Gómez
+              aceptaMensajeriaInterna: true
+      responses:
+        "201":
+          description: Persona registrada y sesión iniciada.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Sesion"
+                  - type: object
+                    properties:
+                      personaColaboradora:
+                        $ref: "#/components/schemas/PersonaColaboradora"
+        "400":
+          description: Email con formato inválido, contraseña de menos de 8 caracteres, campos no permitidos o datos de la persona inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: Ya existe un usuario con ese email (sin distinguir mayúsculas), o se repite un medio de contacto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /auth/registro/colectivo:
+    post:
+      tags: [Autenticación]
+      summary: Registrarse como colectivo
+      description: Crea el colectivo (con las mismas reglas que el alta) y su usuario, y devuelve la sesión ya iniciada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Credenciales"
+                - type: object
+                  required: [nombre, descripcion, tipo]
+                  properties:
+                    nombre:
+                      type: string
+                    descripcion:
+                      type: string
+                    tipo:
+                      $ref: "#/components/schemas/TipoDeColectivo"
+                    pais:
+                      type: string
+                    provincia:
+                      type: string
+                    ciudad:
+                      type: string
+            example:
+              email: contacto@semillas.example.org
+              password: una-clave-segura
+              nombre: Colectivo Semillas
+              descripcion: Huertas comunitarias
+              tipo: ONG
+      responses:
+        "201":
+          description: Colectivo registrado y sesión iniciada.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Sesion"
+                  - type: object
+                    properties:
+                      colectivo:
+                        $ref: "#/components/schemas/Colectivo"
+        "400":
+          description: Email con formato inválido, contraseña de menos de 8 caracteres, campos no permitidos o datos del colectivo inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "409":
+          description: Ya existe un usuario con ese email.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión
+      description: >
+        Devuelve un token JWT que hay que mandar en el encabezado `Authorization: Bearer <token>` en las rutas
+        privadas. Si el email no existe o la contraseña no coincide, la respuesta es la misma (no se revela qué
+        emails están registrados).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credenciales"
+      responses:
+        "200":
+          description: Sesión iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sesion"
+        "400":
+          description: El cuerpo incluye campos no permitidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+        "401":
+          description: Email o contraseña incorrectos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+  /auth/me:
+    get:
+      tags: [Autenticación]
+      summary: Datos de la sesión actual
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: El usuario con sesión iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsuarioSesion"
+        "401":
+          description: Falta el token, es inválido o venció.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorApp"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token que devuelven el registro y el inicio de sesión.
+  schemas:
+    Credenciales:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: ana.gomez@example.org
+        password:
+          type: string
+          format: password
+          minLength: 8
+    RolUsuario:
+      type: string
+      enum: [Colectivo, Persona colaboradora]
+    UsuarioSesion:
+      type: object
+      description: Quién inició sesión. Nunca incluye la contraseña ni su hash.
+      properties:
+        id:
+          type: string
+        nombreVisible:
+          type: string
+          description: Nombre del colectivo, nombre de fantasía, nombre completo o usuario de cuenta de la persona.
+          example: Colectivo Semillas
+        email:
+          type: string
+        rol:
+          $ref: "#/components/schemas/RolUsuario"
+        colectivoId:
+          type: string
+          nullable: true
+          description: Solo para usuarios de colectivo.
+        personaColaboradoraId:
+          type: string
+          nullable: true
+          description: Solo para usuarios de persona colaboradora.
+    Sesion:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT para el encabezado Authorization.
+        usuario:
+          $ref: "#/components/schemas/UsuarioSesion"
